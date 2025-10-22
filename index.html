@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Echostar Deluxe</title>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #000;
+        }
+        #gameCanvas {
+            display: block;
+            background-color: #111;
+        }
+        #pauseButton {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            padding: 10px 20px;
+            background-color: #ff4081;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 20px;
+            font-size: 16px;
+        }
+        #pauseButton:hover {
+            background-color: rgb(255, 200, 254);
+            color: rgb(0, 0, 0)
+        }
+    </style>
+    <link rel="icon" href="#">
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+    <button id="pauseButton">Pause</button>
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const pauseButton = document.getElementById('pauseButton');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const basket = {
+            x: canvas.width / 2 - 50,
+            y: canvas.height - 30,
+            width: 120,
+            height: 25,
+            dx: 0
+        };
+
+        const stars = [];
+        const starSize = 20;
+        let score = 0;
+        let lives = 3;
+        let level = 1;
+        let starSpeed = 1;
+        let isPaused = false;
+        let startTime = Date.now();
+
+        // Konstanta untuk perhitungan interval
+        const BASE_INTERVAL = 6500; // Interval awal
+        const MIN_INTERVAL = 900;    // Batas minimal interval
+        const INTERVAL_DECREASE = 0.85; // 15% lebih cepat = 85% dari interval sebelumnya
+        let starIntervalId;
+
+        function drawBasket() {
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(basket.x, basket.y, basket.width, basket.height);
+        }
+
+        function drawStars() {
+            ctx.fillStyle = '#ff0';
+            stars.forEach(star => {
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, starSize / 2, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        function updateStars() {
+            stars.forEach((star, index) => {
+                star.y += starSpeed;
+                if (star.y > canvas.height) {
+                    stars.splice(index, 1);
+                    lives--;
+                    if (lives <= 0) {
+                        alert('kamu kalah!');
+                        document.location.reload();
+                    }
+                }
+                if (star.y + starSize / 2 > basket.y && star.x > basket.x && star.x < basket.x + basket.width) {
+                    stars.splice(index, 1);
+                    score++;
+                }
+            });
+        }
+
+        function addStar() {
+            const x = Math.random() * (canvas.width - starSize);
+            stars.push({ x: x, y: 0 });
+        }
+
+        function updateBasket() {
+            basket.x += basket.dx;
+            if (basket.x < 0) basket.x = 0;
+            if (basket.x + basket.width > canvas.width) basket.x = canvas.width - basket.width;
+        }
+
+        function drawScore() {
+            ctx.fillStyle = '#fff';
+            ctx.font = '20px Arial';
+            ctx.fillText('Score: ' + score, 10, 30);
+            ctx.fillText('Lives: ' + lives, 10, 60);
+            ctx.fillText('Level: ' + level, 10, 90);
+        }
+
+        function gameLoop() {
+            if (isPaused) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawBasket();
+            drawStars();
+            drawScore();
+            updateStars();
+            updateBasket();
+            requestAnimationFrame(gameLoop);
+
+            const elapsedTime = Math.floor((Date.now() - startTime) / 1500);
+            if (elapsedTime % 30 === 0 && elapsedTime !== 0) {
+                const newLevel = Math.floor(elapsedTime / 30) + 1;
+
+                if (newLevel > level) {
+                    level = newLevel;
+                    starSpeed += 0.008;
+
+                    let newInterval = BASE_INTERVAL * Math.pow(INTERVAL_DECREASE, level - 1);
+                    newInterval = Math.max(MIN_INTERVAL, newInterval);
+
+                    clearInterval(starIntervalId);
+                    starIntervalId = setInterval(addStar, newInterval);
+                }
+            }
+        }
+
+        function keyDown(e) {
+            if (e.key === 'ArrowRight' || e.key === 'd') {
+                basket.dx = 15;
+            } else if (e.key === 'ArrowLeft' || e.key === 'a') {
+                basket.dx = -15;
+            }
+        }
+
+        function keyUp(e) {
+            if (e.key === 'ArrowRight' || e.key === 'ArrowLeft' ||
+                e.key === 'd' || e.key === 'a') {
+                basket.dx = 0;
+            }
+        }
+
+        function togglePause() {
+            isPaused = !isPaused;
+            if (!isPaused) {
+                gameLoop();
+            }
+        }
+
+        function handleTouchStart(e) {
+            const touchX = e.touches[0].clientX;
+            if (touchX < basket.x) {
+                basket.dx = -15;
+            } else {
+                basket.dx = 15;
+            }
+        }
+
+        function handleTouchEnd() {
+            basket.dx = 0;
+        }
+
+        document.addEventListener('keydown', keyDown);
+        document.addEventListener('keyup', keyUp);
+        document.addEventListener('touchstart', handleTouchStart);
+        document.addEventListener('touchend', handleTouchEnd);
+        pauseButton.addEventListener('click', togglePause);
+
+        starIntervalId = setInterval(addStar, BASE_INTERVAL);
+        gameLoop();
+    </script>
+</body>
+</html>
